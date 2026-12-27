@@ -1,0 +1,79 @@
+name: Update SEC 13F-HR Data & Dashboard
+
+on:
+  schedule:
+    # 매주 토요일 오전 09:00 KST (UTC+9 -> 토요일 00:00 UTC)
+    - cron: "0 0 * * 6"
+  workflow_dispatch:
+    inputs:
+      force_notify:
+        description: "신규 공시 변동이 없어도 텔레그램 알림 테스트 발송"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  update-13f:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: pytest -v
+
+      - name: Snapshot previous report for semantic diff
+        run: |
+          if [ -f output/report_13f.json ]; then
+            cp output/report_13f.json /tmp/prev_report_13f.json
+          fi
+
+      - name: Collect SEC EDGAR 13F-HR filings and analyze
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT || 'My13FTracker contact@example.com' }}
+          OPENFIGI_API_KEY: ${{ secrets.OPENFIGI_API_KEY }}
+        run: python -m src.main
+
+      - name: Detect substantive 13F filing changes and sync GitHub Pages data
+        id: diff_check
+        run: |
+          RESULT=$(python -m src.notifier \
+            --report output/report_13f.json \
+            --check-diff /tmp/prev_report_13f.json \
+            --sync-docs docs/data/report_13f.json)
+          echo "$RESULT"
+          echo "$RESULT" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push updated 13F report (triggers GitHub Pages)
+        if: steps.diff_check.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/report_13f.json docs/data/report_13f.json data/cusip_cache.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(13f): update SEC 13F-HR report and dashboard data ($(date -u +'%Y-%m-%d'))"
+            git push
+          else
+            echo "No tracked file changes to commit."
+          fi
+
+      - name: Send Telegram summary notification (optional)
+        if: steps.diff_check.outputs.changed == 'true' || inputs.force_notify == true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+        run: python -m src.notifier --report output/report_13f.json --notify --top-n 5

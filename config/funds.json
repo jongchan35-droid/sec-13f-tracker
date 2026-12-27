@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "description": "SEC EDGAR 13F-HR tracking configuration across 4 investment style groups",
+    "default_user_agent": "My13FTracker contact@example.com",
+    "rate_limit_seconds": 0.2
+  },
+  "groups": [
+    {
+      "id": "group_1",
+      "name": "초장기 혁신 성장",
+      "funds": [
+        {
+          "id": "baillie_gifford",
+          "name": "Baillie Gifford",
+          "legal_name": "Baillie Gifford & Co",
+          "cik": "0001088875",
+          "fallback_ciks": []
+        },
+        {
+          "id": "sands_capital",
+          "name": "Sands Capital",
+          "legal_name": "Sands Capital Management, LLC",
+          "cik": "0001020066",
+          "fallback_ciks": []
+        },
+        {
+          "id": "jennison_associates",
+          "name": "Jennison Associates",
+          "legal_name": "Jennison Associates LLC",
+          "cik": "0000053417",
+          "fallback_ciks": []
+        }
+      ]
+    },
+    {
+      "id": "group_2",
+      "name": "퀄리티 복리 성장",
+      "funds": [
+        {
+          "id": "fundsmith",
+          "name": "Fundsmith",
+          "legal_name": "Fundsmith LLP",
+          "cik": "0001569205",
+          "fallback_ciks": []
+        },
+        {
+          "id": "akre_capital",
+          "name": "Akre Capital",
+          "legal_name": "Akre Capital Management, LLC",
+          "cik": "0001112520",
+          "fallback_ciks": []
+        },
+        {
+          "id": "tci_fund_management",
+          "name": "TCI Fund Management",
+          "legal_name": "TCI Fund Management Ltd",
+          "cik": "0001647251",
+          "fallback_ciks": []
+        }
+      ]
+    },
+    {
+      "id": "group_3",
+      "name": "고확신 집중 가치",
+      "funds": [
+        {
+          "id": "himalaya_capital",
+          "name": "Himalaya Capital",
+          "legal_name": "Himalaya Capital Management LLC",
+          "cik": "0001709323",
+          "fallback_ciks": []
+        },
+        {
+          "id": "pershing_square",
+          "name": "Pershing Square",
+          "legal_name": "Pershing Square Inc.",
+          "cik": "0002026053",
+          "fallback_ciks": [
+            "0001336528"
+          ]
+        },
+        {
+          "id": "berkshire_hathaway",
+          "name": "Berkshire Hathaway",
+          "legal_name": "Berkshire Hathaway Inc",
+          "cik": "0001067983",
+          "fallback_ciks": []
+        },
+        {
+          "id": "valueact_capital",
+          "name": "ValueAct Capital",
+          "legal_name": "ValueAct Holdings, L.P.",
+          "cik": "0001418814",
+          "fallback_ciks": []
+        }
+      ]
+    },
+    {
+      "id": "group_4",
+      "name": "안전마진·역발상",
+      "funds": [
+        {
+          "id": "baupost_group",
+          "name": "Baupost Group",
+          "legal_name": "Baupost Group LLC / MA",
+          "cik": "0001061768",
+          "fallback_ciks": []
+        },
+        {
+          "id": "dodge_and_cox",
+          "name": "Dodge & Cox",
+          "legal_name": "Dodge & Cox",
+          "cik": "0000200217",
+          "fallback_ciks": []
+        },
+        {
+          "id": "harris_associates",
+          "name": "Harris Associates",
+          "legal_name": "Harris Associates L P",
+          "cik": "0000813917",
+          "fallback_ciks": []
+        }
+      ]
+    }
+  ]
+}

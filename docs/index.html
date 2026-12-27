@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEC 13F-HR 기관 포트폴리오 &amp; 컨센서스 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+    }
+    .tab-inactive {
+      background-color: #ffffff;
+      color: #475569;
+    }
+    .tab-inactive:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .pill-active {
+      background-color: #1d4ed8;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+    .pill-inactive {
+      background-color: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    .pill-inactive:hover {
+      background-color: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Header -->
+  <header class="bg-slate-950 text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30">SEC EDGAR 13F-HR</span>
+          <span id="header-quarter-pill" class="text-xs text-slate-400 tabular-nums">데이터 로딩 중...</span>
+        </div>
+        <h1 class="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight">4대 투자 성향 그룹 스마트머니 대시보드</h1>
+        <p class="mt-1 text-sm text-slate-400">글로벌 핵심 운용사 13개 펀드의 분기별 포지션 변화 및 공통 보유(Consensus) 추적</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="text-right text-xs text-slate-400">
+          <div>최근 업데이트</div>
+          <div id="header-updated-at" class="text-slate-200 font-medium tabular-nums">-</div>
+        </div>
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <span>JSON 불러오기</span>
+          <input id="local-file-input" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Loading / Error Banner -->
+    <div id="status-banner" class="hidden rounded-xl border p-4 text-sm"></div>
+
+    <!-- Top Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Card 1: Latest Quarter -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">최신 기준 분기</div>
+          <div id="card-quarter" class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">-</div>
+          <div id="card-quarter-sub" class="mt-1 text-xs text-slate-500 tabular-nums">-</div>
+        </div>
+        <div id="card-options-flag" class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500">-</div>
+      </div>
+
+      <!-- Card 2: Analyzed Funds -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">분석 완료 펀드</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="card-fund-count" class="text-2xl font-bold text-slate-900 tabular-nums">-</span>
+            <span id="card-consensus-count" class="text-xs font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">-</span>
+          </div>
+          <div id="card-group-breakdown" class="mt-2 flex flex-wrap gap-1.5 text-[11px] text-slate-600"></div>
+        </div>
+        <div id="card-total-aum" class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500 tabular-nums">-</div>
+      </div>
+
+      <!-- Card 3: Top 3 New Entries -->
+      <div class="bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">최다 신규 편입 Top 3</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">NEW</span>
+        </div>
+        <ul id="card-top-new" class="mt-3 space-y-2 text-sm"></ul>
+      </div>
+
+      <!-- Card 4: Top 3 Most Sold -->
+      <div class="bg-white rounded-2xl border border-rose-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-rose-700">최다 매도 Top 3</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">EXIT + REDUCE</span>
+        </div>
+        <ul id="card-top-sold" class="mt-3 space-y-2 text-sm"></ul>
+      </div>
+    </section>
+
+    <!-- Main View Tabs -->
+    <section class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl p-1 bg-slate-200/70 border border-slate-200">
+        <button id="tab-btn-consensus" type="button" class="tab-active px-4 py-2 rounded-lg text-sm font-semibold transition">
+          공통 보유 (Consensus)
+        </button>
+        <button id="tab-btn-fund" type="button" class="tab-inactive px-4 py-2 rounded-lg text-sm font-semibold transition">
+          펀드별 상세 포트폴리오
+        </button>
+      </div>
+      <div class="text-xs text-slate-500">
+        * 펀드 배지를 클릭하면 해당 펀드의 상세 포트폴리오로 이동합니다.
+      </div>
+    </section>
+
+    <!-- TAB 1: CONSENSUS VIEW -->
+    <section id="view-consensus" class="space-y-5">
+      <!-- Controls -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center gap-2" id="consensus-group-filters"></div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <div class="relative flex-1 max-w-md">
+            <input
+              id="consensus-search"
+              type="text"
+              placeholder="티커, 종목명, CUSIP 또는 펀드명 검색..."
+              class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 text-xs">
+            <label class="flex items-center gap-1.5 text-slate-600 font-medium">
+              <span>정렬:</span>
+              <select id="consensus-sort" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none">
+                <option value="bullish">강한 매수 신호순 (NEW + ADD≥10%)</option>
+                <option value="net_buy">순매수 펀드 수순 (NEW + ADD)</option>
+                <option value="holders">총 보유 펀드 수순</option>
+                <option value="value">총 합산 평가액순</option>
+              </select>
+            </label>
+            <button id="consensus-limit-toggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-medium text-slate-700">
+              전체 보기
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">공통 보유 상위 10개 종목 매매 동향</h2>
+            <p id="consensus-chart-subtitle" class="text-xs text-slate-500">보유 펀드의 분기별 상태 분포 (NEW / ADD / HOLD / REDUCE)</p>
+          </div>
+          <span id="consensus-result-count" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full tabular-nums">-</span>
+        </div>
+        <div class="h-72 relative">
+          <canvas id="consensus-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Consensus Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left w-12">#</th>
+                <th class="px-4 py-3 text-left">종목</th>
+                <th class="px-4 py-3 text-right">보유 펀드</th>
+                <th class="px-4 py-3 text-right">순매수 (NEW+ADD)</th>
+                <th class="px-4 py-3 text-right">총 합산 평가액</th>
+                <th class="px-4 py-3 text-right">평균 비중</th>
+                <th class="px-4 py-3 text-left min-w-[280px]">보유 펀드 목록</th>
+              </tr>
+            </thead>
+            <tbody id="consensus-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FUND DETAIL VIEW -->
+    <section id="view-fund" class="hidden space-y-5">
+      <!-- Fund Selectors -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="fund-group-select" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">1. 투자 성향 그룹</label>
+            <select id="fund-group-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"></select>
+          </div>
+          <div>
+            <label for="fund-select" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">2. 추적 펀드</label>
+            <select id="fund-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fund Overview Banner -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="fund-group-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">-</span>
+              <span id="fund-amend-badge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">13F-HR/A 수정공시 반영</span>
+              <span id="fund-opt-badge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">-</span>
+            </div>
+            <h2 id="fund-title" class="mt-2 text-2xl font-bold text-slate-900">-</h2>
+            <div id="fund-meta" class="mt-1 text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1"></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 lg:text-right">
+            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+              <div class="text-[11px] font-medium text-slate-500">당분기 총 평가액</div>
+              <div id="fund-total-val" class="mt-0.5 text-base font-bold text-slate-900 tabular-nums">-</div>
+            </div>
+            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+              <div class="text-[11px] font-medium text-slate-500">전분기 대비 평가액</div>
+              <div id="fund-val-chg" class="mt-0.5 text-base font-bold tabular-nums">-</div>
+            </div>
+            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100 col-span-2 sm:col-span-1">
+              <div class="text-[11px] font-medium text-slate-500">활성 보유 종목</div>
+              <div id="fund-active-cnt" class="mt-0.5 text-base font-bold text-slate-900 tabular-nums">-</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fund Top 10 Chart -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">상위 10개 핵심 포지션 비중 (%)</h3>
+            <p class="text-xs text-slate-500">막대 색상은 이번 분기 포지션 변화 상태(NEW / ADD / HOLD / REDUCE)를 나타냅니다.</p>
+          </div>
+        </div>
+        <div class="h-64 relative">
+          <canvas id="fund-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Fund Status Filters + Positions Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="fund-status-filters" class="flex flex-wrap items-center gap-2"></div>
+          <div class="flex items-center gap-2">
+            <span id="fund-table-caption" class="text-xs text-slate-500 tabular-nums">-</span>
+            <button id="fund-limit-toggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">
+              전체 보기
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left w-14">순위</th>
+                <th class="px-4 py-3 text-left">티커</th>
+                <th class="px-4 py-3 text-left">종목명</th>
+                <th class="px-4 py-3 text-right">평가액 ($)</th>
+                <th class="px-4 py-3 text-right">비중 (%)</th>
+                <th class="px-4 py-3 text-right">비중 변화 (%p)</th>
+                <th class="px-4 py-3 text-right">주식수 증감률</th>
+                <th class="px-4 py-3 text-center">상태</th>
+              </tr>
+            </thead>
+            <tbody id="fund-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-xs text-slate-400">
+    SEC EDGAR Form 13F-HR Public Filings · OpenFIGI CUSIP Mapping · 본 대시보드는 정보 제공 목적이며 투자 권유가 아닙니다.
+  </footer>
+
+  <script>
+    const STATE = {
+      report: null,
+      activeTab: 'consensus',
+      consensusGroup: 'overall',
+      consensusSearch: '',
+      consensusSort: 'bullish',
+      consensusShowAll: false,
+      selectedGroupId: 'all',
+      selectedFundId: null,
+      fundStatusFilter: 'ALL',
+      fundShowAll: false,
+      consensusChart: null,
+      fundChart: null,
+    };
+
+    const STATUS_STYLES = {
+      NEW: { label: '신규 편입', short: 'NEW', bg: 'bg-emerald-100', text: 'text-emerald-800', border: 'border-emerald-200', color: '#10b981' },
+      ADD: { label: '비중 확대', short: 'ADD', bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200', color: '#3b82f6' },
+      HOLD: { label: '유지', short: 'HOLD', bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200', color: '#94a3b8' },
+      REDUCE: { label: '비중 축소', short: 'REDUCE', bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-200', color: '#f59e0b' },
+      EXIT: { label: '전량 매도', short: 'EXIT', bg: 'bg-rose-100', text: 'text-rose-800', border: 'border-rose-200', color: '#f43f5e' },
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatCurrency(val) {
+      if (val == null || Number.isNaN(val)) return '-';
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+      if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
+      if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(0)}K`;
+      return `${sign}$${abs.toLocaleString()}`;
+    }
+
+    function formatQuarterLabel(dateStr) {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '-';
+      const [y, m] = dateStr.split('-').map(Number);
+      const q = Math.ceil(m / 3);
+      return `${y} Q${q}`;
+    }
+
+    function formatSignedPct(val, suffix = '%', digits = 2) {
+      if (val == null || Number.isNaN(val)) return '-';
+      const sign = val > 0 ? '+' : '';
+      return `${sign}${val.toFixed(digits)}${suffix}`;
+    }
+
+    function formatTimestamp(isoStr) {
+      if (!isoStr) return '-';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString('ko-KR', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    }
+
+    function statusBadgeHtml(status) {
+      const s = STATUS_STYLES[status] || STATUS_STYLES.HOLD;
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${s.bg} ${s.text} border ${s.border}">${s.label} (${s.short})</span>`;
+    }
+
+    function showBanner(message, type = 'info') {
+      const el = document.getElementById('status-banner');
+      el.classList.remove('hidden', 'bg-blue-50', 'border-blue-200', 'text-blue-800', 'bg-rose-50', 'border-rose-200', 'text-rose-800');
+      if (type === 'error') {
+        el.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+      } else {
+        el.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-800');
+      }
+      el.innerHTML = message;
+    }
+
+    function hideBanner() {
+      document.getElementById('status-banner').classList.add('hidden');
+    }
+
+    async function loadInitialReport() {
+      const candidateUrls = ['./data/report_13f.json', '../output/report_13f.json'];
+      for (const url of candidateUrls) {
+        try {
+          const resp = await fetch(url, { cache: 'no-store' });
+          if (resp.ok) {
+            const data = await resp.json();
+            initializeDashboard(data);
+            hideBanner();
+            return;
+          }
+        } catch (_) {
+          // Try next candidate
+        }
+      }
+      showBanner(
+        '<strong>데이터 파일을 자동으로 불러오지 못했습니다.</strong> 로컬 파일(<code>file://</code>)로 직접 여신 경우 우측 상단 <strong>JSON 불러오기</strong> 버튼으로 <code>output/report_13f.json</code>을 선택하거나 로컬 웹 서버(<code>python3 -m http.server</code>)로 실행해 주세요.',
+        'error'
+      );
+    }
+
+    function computeTopMoves(report) {
+      const newMap = new Map();
+      const soldMap = new Map();
+
+      Object.values(report.funds || {}).forEach((fund) => {
+        (fund.positions || []).forEach((pos) => {
+          const key = pos.position_key || pos.cusip;
+          if (pos.status === 'NEW') {
+            const entry = newMap.get(key) || {
+              ticker: pos.ticker,
+              name: pos.name_of_issuer,
+              cusip: pos.cusip,
+              count: 0,
+              totalValue: 0,
+              funds: [],
+            };
+            entry.count += 1;
+            entry.totalValue += pos.curr_value || 0;
+            entry.funds.push(fund.fund_name);
+            newMap.set(key, entry);
+          } else if (pos.status === 'EXIT' || pos.status === 'REDUCE') {
+            const entry = soldMap.get(key) || {
+              ticker: pos.ticker,
+              name: pos.name_of_issuer,
+              cusip: pos.cusip,
+              sellCount: 0,
+              exitCount: 0,
+              reduceCount: 0,
+              soldValue: 0,
+              funds: [],
+            };
+            entry.sellCount += 1;
+            if (pos.status === 'EXIT') entry.exitCount += 1;
+            else entry.reduceCount += 1;
+            entry.soldValue += Math.abs(Math.min(0, pos.value_change || 0));
+            entry.funds.push(`${fund.fund_name} (${pos.status})`);
+            soldMap.set(key, entry);
+          }
+        });
+      });
+
+      const topNew = Array.from(newMap.values())
+        .sort((a, b) => b.count - a.count || b.totalValue - a.totalValue)
+        .slice(0, 3);
+
+      const topSold = Array.from(soldMap.values())
+        .sort((a, b) => b.sellCount - a.sellCount || b.exitCount - a.exitCount || b.soldValue - a.soldValue)
+        .slice(0, 3);
+
+      return { topNew, topSold };
+    }
+
+    function renderSummaryCards(report) {
+      const fundsList = Object.values(report.funds || {});
+      const reportDates = fundsList.map((f) => f.current_report_date).filter(Boolean).sort();
+      const prevDates = fundsList.map((f) => f.previous_report_date).filter(Boolean).sort();
+      const latestDate = reportDates[reportDates.length - 1] || '-';
+      const prevDate = prevDates[prevDates.length - 1] || '-';
+
+      document.getElementById('header-quarter-pill').textContent = `기준 분기: ${formatQuarterLabel(latestDate)} (${latestDate})`;
+      document.getElementById('header-updated-at').textContent = formatTimestamp(report.metadata?.generated_at);
+
+      document.getElementById('card-quarter').textContent = formatQuarterLabel(latestDate);
+      document.getElementById('card-quarter-sub').textContent = `${prevDate} → ${latestDate}`;
+      document.getElementById('card-options-flag').textContent = report.metadata?.include_options
+        ? '옵션 포지션(Put/Call) 포함 분석'
+        : '옵션 포지션(Put/Call) 기본 제외 · 현물 주식 기준';
+
+      const totalFunds = report.metadata?.total_funds_analyzed ?? fundsList.length;
+      document.getElementById('card-fund-count').textContent = `${totalFunds}개 펀드`;
+      document.getElementById('card-consensus-count').textContent = `공통 종목 ${report.consensus?.overall_count ?? 0}개`;
+
+      const groups = Object.values(report.consensus?.by_group || {});
+      document.getElementById('card-group-breakdown').innerHTML = groups
+        .map((g) => `<span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200">${escapeHtml(g.group_name)} <strong>${g.analyzed_fund_count}</strong></span>`)
+        .join('');
+
+      const totalAum = fundsList.reduce((acc, f) => acc + (f.current_total_value || 0), 0);
+      document.getElementById('card-total-aum').textContent = `합산 13F 평가액: ${formatCurrency(totalAum)}`;
+
+      const { topNew, topSold } = computeTopMoves(report);
+
+      document.getElementById('card-top-new').innerHTML = topNew.length
+        ? topNew
+            .map(
+              (item, idx) => `
+              <li class="flex items-center justify-between gap-2" title="${escapeHtml(item.funds.join(', '))}">
+                <div class="min-w-0 flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center justify-center shrink-0">${idx + 1}</span>
+                  <div class="truncate">
+                    <span class="font-bold text-slate-900">${escapeHtml(item.ticker)}</span>
+                    <span class="text-xs text-slate-400 ml-1 truncate">${escapeHtml(item.name)}</span>
+                  </div>
+                </div>
+                <span class="shrink-0 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full tabular-nums">${item.count}개 펀드</span>
+              </li>`
+            )
+            .join('')
+        : '<li class="text-xs text-slate-400">신규 편입 데이터 없음</li>';
+
+      document.getElementById('card-top-sold').innerHTML = topSold.length
+        ? topSold
+            .map(
+              (item, idx) => `
+              <li class="flex items-center justify-between gap-2" title="${escapeHtml(item.funds.join(', '))}">
+                <div class="min-w-0 flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold inline-flex items-center justify-center shrink-0">${idx + 1}</span>
+                  <div class="truncate">
+                    <span class="font-bold text-slate-900">${escapeHtml(item.ticker)}</span>
+                    <span class="text-xs text-slate-400 ml-1 truncate">${escapeHtml(item.name)}</span>
+                  </div>
+                </div>
+                <span class="shrink-0 text-xs font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full tabular-nums">${item.sellCount}개 <span class="font-normal text-[11px]">(전량${item.exitCount}·축소${item.reduceCount})</span></span>
+              </li>`
+            )
+            .join('')
+        : '<li class="text-xs text-slate-400">매도 데이터 없음</li>';
+    }
+
+    function renderConsensusGroupFilters() {
+      const container = document.getElementById('consensus-group-filters');
+      const byGroup = STATE.report.consensus?.by_group || {};
+      const buttons = [
+        { id: 'overall', label: `전체 펀드 (${STATE.report.consensus?.overall_count ?? 0})` },
+        ...Object.values(byGroup).map((g, idx) => ({
+          id: g.group_id,
+          label: `Group ${idx + 1} · ${g.group_name} (${g.consensus_count})`,
+        })),
+      ];
+
+      container.innerHTML = buttons
+        .map((btn) => {
+          const active = STATE.consensusGroup === btn.id;
+          return `<button type="button" data-group="${escapeHtml(btn.id)}" class="${active ? 'pill-active' : 'pill-inactive'} px-3.5 py-1.5 rounded-full border text-xs font-semibold transition">${escapeHtml(btn.label)}</button>`;
+        })
+        .join('');
+
+      container.querySelectorAll('button').forEach((el) => {
+        el.addEventListener('click', () => {
+          STATE.consensusGroup = el.dataset.group;
+          STATE.consensusShowAll = false;
+          renderConsensusGroupFilters();
+          renderConsensusView();
+        });
+      });
+    }
+
+    function getFilteredConsensusItems() {
+      const rawList =
+        STATE.consensusGroup === 'overall'
+          ? STATE.report.consensus?.overall || []
+          : STATE.report.consensus?.by_group?.[STATE.consensusGroup]?.consensus_holdings || [];
+
+      const q = STATE.consensusSearch.trim().toLowerCase();
+      let filtered = rawList.map((item) => ({
+        ...item,
+        net_buy_count: (item.new_count || 0) + (item.add_count || 0),
+      }));
+
+      if (q) {
+        filtered = filtered.filter((item) => {
+          const inStock =
+            (item.ticker || '').toLowerCase().includes(q) ||
+            (item.name_of_issuer || '').toLowerCase().includes(q) ||
+            (item.cusip || '').toLowerCase().includes(q);
+          const inHolders = (item.holders || []).some((h) => (h.fund_name || '').toLowerCase().includes(q));
+          return inStock || inHolders;
+        });
+      }
+
+      filtered.sort((a, b) => {
+        if (STATE.consensusSort === 'net_buy') {
+          return b.net_buy_count - a.net_buy_count || b.holder_count - a.holder_count || b.total_value - a.total_value;
+        }
+        if (STATE.consensusSort === 'holders') {
+          return b.holder_count - a.holder_count || b.bullish_fund_count - a.bullish_fund_count || b.total_value - a.total_value;
+        }
+        if (STATE.consensusSort === 'value') {
+          return b.total_value - a.total_value || b.holder_count - a.holder_count;
+        }
+        // Default: bullish_fund_count (NEW + ADD>=10%)
+        return b.bullish_fund_count - a.bullish_fund_count || b.holder_count - a.holder_count || b.total_value - a.total_value;
+      });
+
+      return filtered;
+    }
+
+    function renderConsensusChart(items) {
+      const top10 = items.slice(0, 10);
+      const labels = top10.map((i) => i.ticker);
+      const newData = top10.map((i) => i.new_count || 0);
+      const addData = top10.map((i) => i.add_count || 0);
+      const holdData = top10.map((i) => i.hold_count || 0);
+      const reduceData = top10.map((i) => i.reduce_count || 0);
+
+      const ctx = document.getElementById('consensus-chart').getContext('2d');
+      if (STATE.consensusChart) {
+        STATE.consensusChart.destroy();
+      }
+      STATE.consensusChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: '신규 편입 (NEW)', data: newData, backgroundColor: '#10b981', borderRadius: 3 },
+            { label: '비중 확대 (ADD)', data: addData, backgroundColor: '#3b82f6', borderRadius: 3 },
+            { label: '유지 (HOLD)', data: holdData, backgroundColor: '#cbd5e1', borderRadius: 3 },
+            { label: '비중 축소 (REDUCE)', data: reduceData, backgroundColor: '#f59e0b', borderRadius: 3 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          scales: {
+            x: { stacked: true, ticks: { stepSize: 1, precision: 0 }, grid: { color: '#f1f5f9' } },
+            y: { stacked: true, grid: { display: false } },
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+          },
+        },
+      });
+    }
+
+    function renderConsensusView() {
+      const items = getFilteredConsensusItems();
+      const limit = STATE.consensusShowAll ? items.length : 30;
+      const visible = items.slice(0, limit);
+
+      document.getElementById('consensus-result-count').textContent = `표시 ${visible.length} / 총 ${items.length}개 종목`;
+      const toggleBtn = document.getElementById('consensus-limit-toggle');
+      toggleBtn.classList.toggle('hidden', items.length <= 30);
+      toggleBtn.textContent = STATE.consensusShowAll ? '상위 30개만 보기' : `전체 ${items.length}개 보기`;
+
+      renderConsensusChart(items);
+
+      const tbody = document.getElementById('consensus-tbody');
+      if (!visible.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">조건에 해당하는 공통 보유 종목이 없습니다.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = visible
+        .map((item, idx) => {
+          const holderBadges = (item.holders || [])
+            .map((h) => {
+              const st = STATUS_STYLES[h.status] || STATUS_STYLES.HOLD;
+              const chgText = h.status === 'NEW' ? 'NEW' : formatSignedPct(h.share_change_pct, '%', 1);
+              const tip = `${h.fund_name} (${h.group_name}) · 비중 ${h.current_weight_pct.toFixed(2)}% · 주식수 ${chgText}`;
+              return `<button type="button" data-jump-fund="${escapeHtml(h.fund_id)}" title="${escapeHtml(tip)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border ${st.bg} ${st.text} ${st.border} hover:opacity-80 transition">
+                <span>${escapeHtml(h.fund_name)}</span>
+                <span class="text-[10px] opacity-80">${escapeHtml(h.status)}</span>
+              </button>`;
+            })
+            .join('');
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="px-4 py-3 text-xs font-semibold text-slate-400 tabular-nums">${idx + 1}</td>
+              <td class="px-4 py-3">
+                <div class="font-bold text-slate-900">${escapeHtml(item.ticker)}</div>
+                <div class="text-xs text-slate-500 truncate max-w-[200px]" title="${escapeHtml(item.name_of_issuer)}">${escapeHtml(item.name_of_issuer)}</div>
+                <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(item.cusip)}</div>
+              </td>
+              <td class="px-4 py-3 text-right font-bold text-slate-900 tabular-nums">${item.holder_count}개</td>
+              <td class="px-4 py-3 text-right tabular-nums">
+                <div class="font-bold ${item.net_buy_count > 0 ? 'text-blue-700' : 'text-slate-400'}">${item.net_buy_count}개</div>
+                <div class="text-[11px] text-slate-500">
+                  NEW ${item.new_count} · ADD≥10% <strong class="${item.add_10pct_plus_count > 0 ? 'text-emerald-700' : ''}">${item.add_10pct_plus_count}</strong>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-right font-medium text-slate-800 tabular-nums">${formatCurrency(item.total_value)}</td>
+              <td class="px-4 py-3 text-right text-slate-700 tabular-nums">${(item.avg_weight_pct || 0).toFixed(2)}%</td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1.5">${holderBadges}</div>
+              </td>
+            </tr>`;
+        })
+        .join('');
+
+      tbody.querySelectorAll('button[data-jump-fund]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          jumpToFund(btn.dataset.jumpFund);
+        });
+      });
+    }
+
+    function populateFundGroupDropdown() {
+      const groupSelect = document.getElementById('fund-group-select');
+      const byGroup = STATE.report.consensus?.by_group || {};
+      const options = [
+        `<option value="all">전체 그룹 (${Object.keys(STATE.report.funds || {}).length}개 펀드)</option>`,
+        ...Object.values(byGroup).map(
+          (g, idx) => `<option value="${escapeHtml(g.group_id)}">Group ${idx + 1} · ${escapeHtml(g.group_name)} (${g.analyzed_fund_count}개)</option>`
+        ),
+      ];
+      groupSelect.innerHTML = options.join('');
+      groupSelect.value = STATE.selectedGroupId;
+    }
+
+    function populateFundDropdown() {
+      const fundSelect = document.getElementById('fund-select');
+      const allFunds = Object.values(STATE.report.funds || {});
+      const filtered = STATE.selectedGroupId === 'all' ? allFunds : allFunds.filter((f) => f.group_id === STATE.selectedGroupId);
+
+      fundSelect.innerHTML = filtered
+        .map((f) => `<option value="${escapeHtml(f.fund_id)}">${escapeHtml(f.fund_name)} (${escapeHtml(f.group_name)} · ${f.summary_counts?.total_active_positions ?? 0}종목)</option>`)
+        .join('');
+
+      if (!filtered.some((f) => f.fund_id === STATE.selectedFundId)) {
+        STATE.selectedFundId = filtered[0]?.fund_id || null;
+      }
+      if (STATE.selectedFundId) {
+        fundSelect.value = STATE.selectedFundId;
+      }
+    }
+
+    function renderFundChart(fund) {
+      const activeTop10 = (fund.positions || []).filter((p) => p.status !== 'EXIT').slice(0, 10);
+      const labels = activeTop10.map((p) => p.ticker);
+      const weights = activeTop10.map((p) => p.current_weight_pct);
+      const colors = activeTop10.map((p) => (STATUS_STYLES[p.status] || STATUS_STYLES.HOLD).color);
+
+      const ctx = document.getElementById('fund-chart').getContext('2d');
+      if (STATE.fundChart) {
+        STATE.fundChart.destroy();
+      }
+      STATE.fundChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '포트폴리오 비중 (%)',
+              data: weights,
+              backgroundColor: colors,
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          scales: {
+            x: {
+              grid: { color: '#f1f5f9' },
+              ticks: { callback: (v) => `${v}%` },
+            },
+            y: { grid: { display: false } },
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const pos = activeTop10[ctx.dataIndex];
+                  return `비중 ${pos.current_weight_pct.toFixed(2)}% (${formatCurrency(pos.curr_value)} · ${pos.status})`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderFundStatusFilters(fund) {
+      const counts = fund.summary_counts || {};
+      const totalRows = (fund.positions || []).length;
+      const defs = [
+        { id: 'ALL', label: '전체', count: totalRows },
+        { id: 'NEW', label: '신규 편입(NEW)', count: counts.NEW || 0 },
+        { id: 'ADD', label: '비중 확대(ADD)', count: counts.ADD || 0 },
+        { id: 'REDUCE', label: '비중 축소(REDUCE)', count: counts.REDUCE || 0 },
+        { id: 'EXIT', label: '전량 매도(EXIT)', count: counts.EXIT || 0 },
+        { id: 'HOLD', label: '유지(HOLD)', count: counts.HOLD || 0 },
+      ];
+
+      const container = document.getElementById('fund-status-filters');
+      container.innerHTML = defs
+        .map((d) => {
+          const active = STATE.fundStatusFilter === d.id;
+          return `<button type="button" data-status="${d.id}" class="${active ? 'pill-active' : 'pill-inactive'} px-3 py-1.5 rounded-full border text-xs font-semibold transition tabular-nums">${d.label} <span class="opacity-80">(${d.count})</span></button>`;
+        })
+        .join('');
+
+      container.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          STATE.fundStatusFilter = btn.dataset.status;
+          STATE.fundShowAll = false;
+          renderFundDetailView();
+        });
+      });
+    }
+
+    function renderFundDetailView() {
+      const fund = STATE.report.funds?.[STATE.selectedFundId];
+      if (!fund) return;
+
+      document.getElementById('fund-group-badge').textContent = fund.group_name;
+      document.getElementById('fund-amend-badge').classList.toggle(
+        'hidden',
+        !(fund.amendment_applied_current || fund.amendment_applied_previous)
+      );
+
+      const exclTotal = (fund.excluded_option_rows_current || 0) + (fund.excluded_option_rows_previous || 0);
+      const optBadge = document.getElementById('fund-opt-badge');
+      optBadge.classList.toggle('hidden', exclTotal === 0);
+      optBadge.textContent = `제외된 옵션 행: 전분기 ${fund.excluded_option_rows_previous} · 당분기 ${fund.excluded_option_rows_current}`;
+
+      document.getElementById('fund-title').textContent = fund.fund_name;
+      document.getElementById('fund-meta').innerHTML = `
+        <span>법인명: <strong>${escapeHtml(fund.legal_name)}</strong></span>
+        <span>·</span>
+        <a href="https://www.sec.gov/edgar/browse/?CIK=${encodeURIComponent(fund.cik)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-mono">CIK ${escapeHtml(fund.cik)} ↗</a>
+        <span>·</span>
+        <span class="tabular-nums">비교 분기: ${escapeHtml(fund.previous_report_date)} → ${escapeHtml(fund.current_report_date)}</span>
+      `;
+
+      document.getElementById('fund-total-val').textContent = formatCurrency(fund.current_total_value);
+      const valPct =
+        fund.previous_total_value > 0
+          ? ((fund.current_total_value - fund.previous_total_value) / fund.previous_total_value) * 100
+          : null;
+      const valChgEl = document.getElementById('fund-val-chg');
+      valChgEl.textContent = formatSignedPct(valPct, '%', 2);
+      valChgEl.className = `mt-0.5 text-base font-bold tabular-nums ${valPct > 0 ? 'text-emerald-600' : valPct < 0 ? 'text-rose-600' : 'text-slate-700'}`;
+
+      document.getElementById('fund-active-cnt').textContent = `${fund.summary_counts?.total_active_positions ?? 0}개`;
+
+      renderFundChart(fund);
+      renderFundStatusFilters(fund);
+
+      let rows = fund.positions || [];
+      if (STATE.fundStatusFilter !== 'ALL') {
+        rows = rows.filter((p) => p.status === STATE.fundStatusFilter);
+      }
+
+      const limit = STATE.fundShowAll ? rows.length : 20;
+      const visible = rows.slice(0, limit);
+
+      document.getElementById('fund-table-caption').textContent = `표시 ${visible.length} / 총 ${rows.length}건`;
+      const toggleBtn = document.getElementById('fund-limit-toggle');
+      toggleBtn.classList.toggle('hidden', rows.length <= 20);
+      toggleBtn.textContent = STATE.fundShowAll ? '상위 20개만 보기' : `전체 ${rows.length}건 보기`;
+
+      const tbody = document.getElementById('fund-tbody');
+      if (!visible.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-sm text-slate-400">해당 상태의 포지션이 없습니다.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = visible
+        .map((p) => {
+          const weightChgClass =
+            p.weight_change_pp > 0 ? 'text-emerald-700 font-semibold' : p.weight_change_pp < 0 ? 'text-rose-600 font-semibold' : 'text-slate-400';
+          const shareChgText = p.status === 'NEW' ? '신규' : formatSignedPct(p.share_change_pct, '%', 2);
+          const shareChgClass =
+            p.status === 'NEW'
+              ? 'text-emerald-700 font-semibold'
+              : p.share_change_pct > 0
+                ? 'text-blue-700 font-semibold'
+                : p.share_change_pct < 0
+                  ? 'text-rose-600 font-semibold'
+                  : 'text-slate-400';
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="px-4 py-3 text-xs font-semibold text-slate-500 tabular-nums">${p.rank != null ? p.rank : '-'}</td>
+              <td class="px-4 py-3 font-bold text-slate-900">
+                ${escapeHtml(p.ticker)}
+                ${p.put_call ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">${escapeHtml(p.put_call)}</span>` : ''}
+              </td>
+              <td class="px-4 py-3">
+                <div class="text-slate-800 truncate max-w-[260px]" title="${escapeHtml(p.name_of_issuer)}">${escapeHtml(p.name_of_issuer)}</div>
+                <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(p.cusip)}</div>
+              </td>
+              <td class="px-4 py-3 text-right font-medium text-slate-800 tabular-nums">${p.status === 'EXIT' ? `<span class="text-slate-400 line-through">${formatCurrency(p.prev_value)}</span>` : formatCurrency(p.curr_value)}</td>
+              <td class="px-4 py-3 text-right font-semibold text-slate-900 tabular-nums">${p.current_weight_pct.toFixed(2)}%</td>
+              <td class="px-4 py-3 text-right tabular-nums ${weightChgClass}">${formatSignedPct(p.weight_change_pp, '%p', 2)}</td>
+              <td class="px-4 py-3 text-right tabular-nums ${shareChgClass}">${shareChgText}</td>
+              <td class="px-4 py-3 text-center">${statusBadgeHtml(p.status)}</td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    function switchTab(tab) {
+      STATE.activeTab = tab;
+      const isConsensus = tab === 'consensus';
+      document.getElementById('view-consensus').classList.toggle('hidden', !isConsensus);
+      document.getElementById('view-fund').classList.toggle('hidden', isConsensus);
+
+      const btnC = document.getElementById('tab-btn-consensus');
+      const btnF = document.getElementById('tab-btn-fund');
+      btnC.className = `${isConsensus ? 'tab-active' : 'tab-inactive'} px-4 py-2 rounded-lg text-sm font-semibold transition`;
+      btnF.className = `${!isConsensus ? 'tab-active' : 'tab-inactive'} px-4 py-2 rounded-lg text-sm font-semibold transition`;
+
+      if (isConsensus) {
+        renderConsensusView();
+      } else {
+        renderFundDetailView();
+      }
+    }
+
+    function jumpToFund(fundId) {
+      const fund = STATE.report?.funds?.[fundId];
+      if (!fund) return;
+      STATE.selectedGroupId = fund.group_id;
+      STATE.selectedFundId = fundId;
+      STATE.fundStatusFilter = 'ALL';
+      STATE.fundShowAll = false;
+      populateFundGroupDropdown();
+      populateFundDropdown();
+      switchTab('fund');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function initializeDashboard(report) {
+      STATE.report = report;
+      STATE.consensusGroup = 'overall';
+      STATE.selectedGroupId = 'all';
+      STATE.selectedFundId = Object.keys(report.funds || {})[0] || null;
+      STATE.fundStatusFilter = 'ALL';
+
+      renderSummaryCards(report);
+      renderConsensusGroupFilters();
+      populateFundGroupDropdown();
+      populateFundDropdown();
+      switchTab(STATE.activeTab);
+    }
+
+    // Bind static event listeners
+    document.getElementById('tab-btn-consensus').addEventListener('click', () => switchTab('consensus'));
+    document.getElementById('tab-btn-fund').addEventListener('click', () => switchTab('fund'));
+
+    document.getElementById('consensus-search').addEventListener('input', (e) => {
+      STATE.consensusSearch = e.target.value;
+      STATE.consensusShowAll = false;
+      if (STATE.report) renderConsensusView();
+    });
+
+    document.getElementById('consensus-sort').addEventListener('change', (e) => {
+      STATE.consensusSort = e.target.value;
+      if (STATE.report) renderConsensusView();
+    });
+
+    document.getElementById('consensus-limit-toggle').addEventListener('click', () => {
+      STATE.consensusShowAll = !STATE.consensusShowAll;
+      if (STATE.report) renderConsensusView();
+    });
+
+    document.getElementById('fund-group-select').addEventListener('change', (e) => {
+      STATE.selectedGroupId = e.target.value;
+      STATE.fundStatusFilter = 'ALL';
+      STATE.fundShowAll = false;
+      populateFundDropdown();
+      renderFundDetailView();
+    });
+
+    document.getElementById('fund-select').addEventListener('change', (e) => {
+      STATE.selectedFundId = e.target.value;
+      STATE.fundStatusFilter = 'ALL';
+      STATE.fundShowAll = false;
+      renderFundDetailView();
+    });
+
+    document.getElementById('fund-limit-toggle').addEventListener('click', () => {
+      STATE.fundShowAll = !STATE.fundShowAll;
+      if (STATE.report) renderFundDetailView();
+    });
+
+    document.getElementById('local-file-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          initializeDashboard(parsed);
+          hideBanner();
+        } catch (err) {
+          showBanner(`JSON 파싱 오류: ${escapeHtml(err.message)}`, 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    loadInitialReport();
+  </script>
+</body>
+</html>
